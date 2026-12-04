@@ -48,8 +48,13 @@ test("real prober factory uses Japanese rubrics, accepts a brief assessment with
 test("teacher and practice factories receive Japanese context while profile-free factories retain upstream behavior", () => {
 	const faux = createFauxCore({});
 	const engine = { model: faux.getModel(), streamFn: faux.streamSimple };
-	const teacher = createTeacherAgent(undefined, { japanese: profile, engine });
+	const teacher = createTeacherAgent(undefined, {
+		japanese: profile, engine, chatId: "fixture",
+		pluginContributions: () => ({ instructions: ["Plugin lesson instructions"], tools: [] }),
+	});
 	assert.match(teacher.state.systemPrompt, /寄る/);
+	assert.match(teacher.state.systemPrompt, /Recorded learner–helper conversation/);
+	assert.match(teacher.state.systemPrompt, /Plugin lesson instructions/);
 	const practice = createPracticeAgent({ chatId: "fixture", chatStore: { getChat: () => ({ messages: [] }) } }, { japanese: profile, engine });
 	assert.match(practice.state.systemPrompt, /寄る/);
 	assert.equal(createTeacherAgent(undefined, { engine }).state.systemPrompt, composeInstructions("teacher"));

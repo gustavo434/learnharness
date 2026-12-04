@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { after, test } from "node:test";
 import { parseHTML } from "linkedom";
 import React, { act } from "react";
+import { createInteractionLayers } from "../components/interaction-layers.tsx";
 import { isComposingKey } from "../src/core/ime.ts";
 
 const { window } = parseHTML("<!doctype html><html><body><div id='root'></div></body></html>");
@@ -9,7 +10,7 @@ const { window } = parseHTML("<!doctype html><html><body><div id='root'></div></
 Object.defineProperty(window.document, "oninput", { value: null, configurable: true });
 Object.assign(globalThis, {
 	React, window, document: window.document, HTMLElement: window.HTMLElement,
-	HTMLInputElement: window.HTMLInputElement, IS_REACT_ACT_ENVIRONMENT: true,
+	Element: window.Element, HTMLInputElement: window.HTMLInputElement, IS_REACT_ACT_ENVIRONMENT: true,
 });
 const { createRoot } = await import("react-dom/client");
 const { Composer } = await import("../components/composer.tsx");
@@ -17,11 +18,13 @@ const { PracticeDock } = await import("../components/practice-dock.tsx");
 const { QuestionDock } = await import("../components/question-dock.tsx");
 const { ReadingThinkingField } = await import("../components/reading-thinking.tsx");
 const root = createRoot(window.document.getElementById("root")!);
+const layers = createInteractionLayers();
 after(async () => { await act(async () => root.unmount()); });
 
 function key(target: Element, properties: object) {
 	const event = new window.Event("keydown", { bubbles: true, cancelable: true });
 	Object.assign(event, { key: "Enter", keyCode: 13, ...properties });
+	layers.captureKeyDown(event as unknown as KeyboardEvent);
 	target.dispatchEvent(event);
 	return event;
 }
@@ -43,11 +46,11 @@ test("actual response fields leave IME confirmation and cancellation untouched, 
 			if (kind === "composer") root.render(<Composer value="日本語" onChange={() => {}} busy={false} canSend onSend={onSubmit} onStop={() => {}} onEscape={onEscape} />);
 			if (kind === "practice") root.render(<PracticeDock problemCallId="ime" input={{ statement: "日本語で答えてください。" }} expanded onExpand={() => {}} onSubmit={onSubmit} onEscape={onEscape} />);
 			if (kind === "question") root.render(<QuestionDock toolName="recall" toolCallId="ime" input={{ question: "日本語で答えてください。", correctAnswer: "自然な例文" }} expanded onExpand={() => {}} onSubmit={onSubmit} onEscape={onEscape} initialDraft={{ text: "日本語", thinking: "", other: "", selection: { selected: new Set(), otherSelected: false, dontKnow: false }, confidenceIndex: 0 }} />);
-			if (kind === "reading") root.render(<ReadingThinkingField value="日本語" onChange={() => {}} claim={false} onOpen={onSubmit} onEscape={onEscape} />);
+			if (kind === "reading") root.render(<ReadingThinkingField value="日本語" revision={0} onChange={() => {}} claim={false} onOpen={onSubmit} onEscape={onEscape} />);
 		});
-		const field = window.document.querySelector("textarea")!;
+		const field = window.document.querySelector('[role="textbox"]')!;
 		assert(field, kind);
-		for (const properties of [{ isComposing: true }, { isComposing: false, keyCode: 229 }, { key: "Escape", isComposing: true }]) {
+		for (const properties of [{ isComposing: true }, { isComposing: false, keyCode: 229 }, { key: "Escape", isComposing: true }, { key: "Tab", isComposing: true }]) {
 			let event!: Event;
 			await act(async () => { event = key(field, properties); });
 			assert.equal(event.defaultPrevented, false, `${kind}: IME keeps its default action`);

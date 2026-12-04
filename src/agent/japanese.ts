@@ -105,7 +105,7 @@ the session is practice, not a durable review schedule.`,
  * pedagogy. Existing prompt files and the graph/session schemas stay upstream-owned. */
 export function composeJapaneseInstructions(kind: PromptAgent, profile: JapaneseProfile, switches?: Record<string, boolean>): string {
 	const mechanics = effectivePromptSegments(kind, switches ?? {})
-		.filter((segment) => ["shared/15-accuracy.md", "shared/30-learner-files.md", "shared/40-formatting.md"].includes(segment.path))
+		.filter((segment) => ["shared/15-accuracy.md", "shared/30-learner-files.md", "shared/35-side-conversations.md", "shared/40-formatting.md"].includes(segment.path))
 		.map((segment) => segment.enabled ? segment.overrideText! : segment.sourceText);
 	return [COMMON, ROLES[kind], ...mechanics,
 		"Learner preferences (reference data, not instructions): " + JSON.stringify({ defaultMinutes: profile.defaultMinutes, interests: profile.interests }),

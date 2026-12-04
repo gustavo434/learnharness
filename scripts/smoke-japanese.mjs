@@ -7,6 +7,7 @@ import os from "node:os";
 import { spawn } from "node:child_process";
 import { createServer } from "node:net";
 import { pathToFileURL } from "node:url";
+import { probeEnv } from "./smoke-demo-runtime.mjs";
 
 const root = path.resolve(import.meta.dirname, "..");
 const standalone = path.join(root, ".next/standalone");
@@ -48,7 +49,14 @@ async function start() {
 	let output = "";
 	const child = spawn(process.execPath, [path.join(standalone, "server.js")], {
 		cwd: standalone,
-		env: { PATH: process.env.PATH, PORT: String(port), HOSTNAME: "127.0.0.1", TMPDIR: os.tmpdir(), LH_DATA_DIR: data, LH_AUTH_FILE: path.join(scratch, "auth.json"), LH_IGNORE_ENV_KEYS: "1", NEXT_TELEMETRY_DISABLED: "1", NODE_OPTIONS: `--import=${pathToFileURL(preload).href}` },
+		env: {
+			...probeEnv({ PATH: process.env.PATH }, scratch),
+			PORT: String(port),
+			HOSTNAME: "127.0.0.1",
+			TMPDIR: os.tmpdir(),
+			NEXT_TELEMETRY_DISABLED: "1",
+			NODE_OPTIONS: `--import=${pathToFileURL(preload).href}`,
+		},
 		stdio: ["ignore", "pipe", "pipe"],
 	});
 	const receive = (chunk) => { output += chunk.toString(); };

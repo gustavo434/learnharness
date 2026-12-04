@@ -1,7 +1,5 @@
 "use client";
 
-import { isComposingKey } from "@/src/core";
-
 /**
  * ENTER SUBMITS — regardless of where focus is (owner round 6, 2026-10-05).
  * The dictation reality: the learner dictates into the dock's field without
@@ -36,7 +34,10 @@ import { isComposingKey } from "@/src/core";
  * never checks answer validity, only focus honesty.
  */
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, type RefObject } from "react";
+import { useOptionalInteractionLayers } from "./interaction-layers";
+import { isInteractionScopeEligible } from "./plugin-input-focus";
+import { pluginQuestionKeySuppressed, composingQuestionKey } from "./plugin-question-keys";
 import { isTypingSurface } from "@/src/core";
 
 /** Overlay roots whose buttons keep native Enter (hand-rolled menus mark
@@ -61,13 +62,14 @@ export function buttonKeepsNativeEnter(el: HTMLElement): boolean {
 
 /** Mount-scoped: while the dock is mounted (a problem/question is active),
  *  plain Enter anywhere outside a typing surface or button submits it. */
-export function useEnterSubmits(submit: () => void): void {
+export function useEnterSubmits(submit: () => void, scopeRef?: RefObject<HTMLElement | null>): void {
+	const controller = useOptionalInteractionLayers();
 	const submitRef = useRef(submit);
 	submitRef.current = submit;
 	useEffect(() => {
 		const onKey = (e: KeyboardEvent) => {
-			if (isComposingKey(e)) return;
-			if (e.key !== "Enter") return;
+			if (e.key !== "Enter" || e.defaultPrevented || pluginQuestionKeySuppressed(e) || composingQuestionKey(e)) return;
+			if (!isInteractionScopeEligible(scopeRef ? scopeRef.current : document.body, controller)) return;
 			if (e.metaKey || e.ctrlKey || e.altKey || e.shiftKey) return;
 			if (isTypingSurface(e)) return;
 			const target = e.target as HTMLElement | null;
@@ -77,5 +79,5 @@ export function useEnterSubmits(submit: () => void): void {
 		};
 		window.addEventListener("keydown", onKey);
 		return () => window.removeEventListener("keydown", onKey);
-	}, []);
+	}, [controller, scopeRef]);
 }
