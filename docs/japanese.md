@@ -5,8 +5,9 @@ method support. Upstream: <https://github.com/amosblomqvist/learnharness>.
 
 ## Run and connect
 
-Use Node.js 24 (pinned in `.nvmrc` and CI; minimum 22.19), `npm ci`, then `npm run dev` for the browser app or
-`npm run desktop:dev` for Electron. Configure your model provider as usual. Open
+Use Node.js 26 as pinned in `.nvmrc`. On a fresh checkout, run `npm ci` and
+`npm run plugins:setup`. Start the browser app with `npm run dev` or Electron
+with `npm run desktop:dev`. Configure your model provider as usual. Open
 **Settings → Japanese**. Japanese mode is enabled by default; save preferences
 after changing it, the default session length, or interests. Changes apply on
 subsequent turns, including existing sessions. Turn Japanese mode off to restore
@@ -64,6 +65,7 @@ git fetch origin
 git switch -c codex/update-upstream origin/main
 git merge --no-ff upstream/main
 npm ci
+npm run plugins:setup
 TZ=UTC npm test
 npm run typecheck
 npm run lint

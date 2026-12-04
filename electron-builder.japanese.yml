@@ -4,9 +4,13 @@ extends: ./electron-builder.yml
 appId: com.gustavo434.learnharness.japanese
 productName: LearnHarness Japanese
 extraMetadata:
+  name: learnharness-japanese
   productName: LearnHarness Japanese
+  desktopName: learnharness-japanese.desktop
+# An object replaces the inherited list. A list appends to it, leaving the
+# upstream repository first when electron-builder generates app-update.yml.
 publish:
-  - provider: github
-    owner: gustavo434
-    repo: learnharness
-    releaseType: draft
+  provider: github
+  owner: gustavo434
+  repo: learnharness
+  releaseType: draft
