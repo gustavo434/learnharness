@@ -54,11 +54,13 @@ const runtime = globalThis as typeof globalThis & { __lhJapanese?: { identity: s
 function service(): Service {
 	const identity = `${PATHS.data}\0${AUTH_FILE}`;
 	if (runtime.__lhJapanese?.identity !== identity) {
-		const directory = path.join(PATHS.data, "japanese");
+		// These are runtime data paths. Tracing a dynamic "japanese" directory
+		// also pulls the unrelated app/api/japanese source into the desktop build.
+		const directory = path.join(/* turbopackIgnore: true */ PATHS.data, "japanese");
 		runtime.__lhJapanese = { identity, service: createJapaneseService(new WaniKaniConnection({
 			cwd: directory,
-			cacheDir: path.join(directory, "wanikani"),
-			credentialsDir: path.join(path.dirname(AUTH_FILE), ".japanese-credentials"),
+			cacheDir: path.join(/* turbopackIgnore: true */ directory, "wanikani"),
+			credentialsDir: path.join(/* turbopackIgnore: true */ path.dirname(AUTH_FILE), ".japanese-credentials"),
 		}), createJapaneseSettingsStore(directory)) };
 	}
 	return runtime.__lhJapanese!.service;

@@ -49,6 +49,7 @@ test("actual turn composition supplies current WaniKani context to the model and
 	else await settledTurnResponse(record.id).text();
 	assert.match(sentPrompt, /寄る/);
 	assert.match(sentPrompt, /natural alternative wording/);
+	assert.match(sentPrompt, /## Evidence from saved sessions/);
 	assert.doesNotMatch(sentPrompt, new RegExp(token));
 	const saved = JSON.stringify(chatStore.getChat(record.id));
 	assert.match(saved, /日本語で/);

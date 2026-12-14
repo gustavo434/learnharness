@@ -15,12 +15,29 @@ test("Japanese role instructions replace conflicting pedagogy and keep WaniKani 
 		assert.match(prompt, /寄る/);
 		assert.match(prompt, /ゲーム/);
 		assert.match(prompt, /15/);
+		assert.match(prompt, /## Coverage and current understanding/);
+		assert.doesNotMatch(prompt, /query_sessions/);
+		assert.match(composeJapaneseInstructions(kind, profile, undefined, true), /query_sessions/);
 		assert.doesNotMatch(prompt, /A strand that never breaks is not done|No other teaching methods come close/);
 		assert.doesNotMatch(composeInstructions(kind), /WaniKani fixture/);
 	}
 	assert.match(composeJapaneseInstructions("prober", profile), /three or four brief/);
 	assert.match(composeJapaneseInstructions("teacher", profile), /begin; do not request plan approval/);
 	assert.match(composeJapaneseInstructions("practice", profile), /semantic|semantically/);
+});
+
+test("Japanese saved-session guidance follows tool registration without losing the tutor profile", () => {
+	const faux = createFauxCore({});
+	const engine = { model: faux.getModel(), streamFn: faux.streamSimple };
+	const querySessions = async () => { throw new Error("Unexpected query during agent construction"); };
+	for (const enabled of [undefined, true, false]) {
+		const { state } = createTeacherAgent(undefined, {
+			japanese: profile, engine, chatId: "fixture", querySessions, toolToggles: { query_sessions: enabled },
+		});
+		assert.equal(state.tools.some(tool => tool.name === "query_sessions"), enabled !== false);
+		assert.equal(state.systemPrompt.includes("query_sessions"), enabled !== false);
+		assert.match(state.systemPrompt, /寄る/);
+	}
 });
 
 test("Japanese tools keep the original schema and implementations immutable", () => {

@@ -1,7 +1,7 @@
 import type { AgentTool } from "@earendil-works/pi-agent-core";
 import type { JapaneseProfile } from "../core/japanese.ts";
 import type { PromptAgent } from "../core/prompt-segments.ts";
-import { effectivePromptSegments } from "./prompt-segments.ts";
+import { effectivePromptSegments, SAVED_SESSION_EVIDENCE_SEGMENT } from "./prompt-segments.ts";
 
 const COMMON = `You are a personal Japanese tutor. Help the learner read, understand,
 express themselves, and enjoy Japanese content through practical use. Choose useful
@@ -103,9 +103,10 @@ the session is practice, not a durable review schedule.`,
 
 /** Reuse upstream's source/format/accuracy mechanics, but replace its conflicting
  * pedagogy. Existing prompt files and the graph/session schemas stay upstream-owned. */
-export function composeJapaneseInstructions(kind: PromptAgent, profile: JapaneseProfile, switches?: Record<string, boolean>): string {
+export function composeJapaneseInstructions(kind: PromptAgent, profile: JapaneseProfile, switches?: Record<string, boolean>, hasSessionQuery = false): string {
 	const mechanics = effectivePromptSegments(kind, switches ?? {})
-		.filter((segment) => ["shared/15-accuracy.md", "shared/30-learner-files.md", "shared/35-side-conversations.md", "shared/40-formatting.md"].includes(segment.path))
+		.filter(({ path }) => path === SAVED_SESSION_EVIDENCE_SEGMENT ? hasSessionQuery
+			: ["shared/15-accuracy.md", "shared/17-learning-evidence.md", "shared/30-learner-files.md", "shared/35-side-conversations.md", "shared/40-formatting.md"].includes(path))
 		.map((segment) => segment.enabled ? segment.overrideText! : segment.sourceText);
 	return [COMMON, ROLES[kind], ...mechanics,
 		"Learner preferences (reference data, not instructions): " + JSON.stringify({ defaultMinutes: profile.defaultMinutes, interests: profile.interests }),
