@@ -1,7 +1,7 @@
 // Adapted from gustavo434/learn (61df62e). Keep API behavior and fixtures together.
 import { createHash, randomUUID } from "node:crypto";
 import { mkdir, open, readFile, rename, unlink } from "node:fs/promises";
-import { join } from "node:path";
+import path from "node:path";
 import { buildWaniKaniContext, isWaniKaniCache, syncWaniKani, type WaniKaniCache } from "./wanikani.ts";
 
 export interface WaniKaniConnectionOptions {
@@ -14,7 +14,7 @@ export interface WaniKaniConnectionOptions {
 	sync?: typeof syncWaniKani;
 }
 
-import type { WaniKaniStatus } from "../../core/japanese.ts";
+import type { JapaneseAttempt, WaniKaniStatus } from "../../core/japanese.ts";
 export type { WaniKaniStatus } from "../../core/japanese.ts";
 
 const tokenHash = (token: string) => createHash("sha256").update(token).digest("hex");
@@ -29,14 +29,14 @@ async function readJson(path: string): Promise<unknown> {
 
 async function writeJson(dir: string, name: string, value: unknown): Promise<void> {
 	await mkdir(dir, { recursive: true, mode: 0o700 });
-	const temporary = join(dir, `.${name}.${randomUUID()}.tmp`);
+	const temporary = path.join(/* turbopackIgnore: true */ dir, `.${name}.${randomUUID()}.tmp`);
 	const file = await open(temporary, "wx", 0o600);
 	try {
 		try {
 			await file.writeFile(JSON.stringify(value));
 			await file.sync();
 		} finally { await file.close(); }
-		await rename(temporary, join(dir, name));
+		await rename(temporary, path.join(/* turbopackIgnore: true */ dir, name));
 	} catch (error) {
 		await unlink(temporary).catch(() => {});
 		throw error;
@@ -65,7 +65,7 @@ export class WaniKaniConnection {
 	private readonly cacheDir: string;
 
 	constructor(private readonly options: WaniKaniConnectionOptions) {
-		this.cacheDir = options.cacheDir ?? join(options.cwd, ".memory", "wanikani");
+		this.cacheDir = options.cacheDir ?? path.join(/* turbopackIgnore: true */ options.cwd, ".memory", "wanikani");
 	}
 
 	private serial<T>(operation: () => Promise<T>): Promise<T> {
@@ -79,13 +79,13 @@ export class WaniKaniConnection {
 			const generation = this.generation;
 			this.initialized = this.serial(async () => {
 				try {
-					const saved = await readJson(join(this.options.credentialsDir, "credentials.json")) as { version?: unknown; token?: unknown } | undefined;
+					const saved = await readJson(path.join(/* turbopackIgnore: true */ this.options.credentialsDir, "credentials.json")) as { version?: unknown; token?: unknown } | undefined;
 					if (generation !== this.generation) return;
 					if (!saved || saved.token === null) return;
 					if (saved.version !== 1 || typeof saved.token !== "string" || !saved.token.trim()) throw new Error("Invalid credential file");
 					this.token = saved.token;
 					try {
-						const envelope = await readJson(join(this.cacheDir, "cache.json")) as { tokenHash?: unknown; cache?: unknown } | undefined;
+						const envelope = await readJson(path.join(/* turbopackIgnore: true */ this.cacheDir, "cache.json")) as { tokenHash?: unknown; cache?: unknown } | undefined;
 						if (generation !== this.generation) return;
 						if (envelope?.tokenHash === tokenHash(this.token) && isWaniKaniCache(envelope.cache)) {
 							this.cache = envelope.cache;
@@ -188,7 +188,7 @@ export class WaniKaniConnection {
 		};
 	}
 
-	context(): string | undefined {
-		return this.token && this.cache ? buildWaniKaniContext(this.cache, { stale: this.stale, now: this.options.now?.() }) : undefined;
+	context(attempts?: readonly JapaneseAttempt[]): string | undefined {
+		return this.token && this.cache ? buildWaniKaniContext(this.cache, { stale: this.stale, now: this.options.now?.(), attempts }) : undefined;
 	}
 }

@@ -1,10 +1,14 @@
 import path from "node:path";
 import { AUTH_FILE, PATHS } from "../../config.ts";
 import { parseJapaneseSettings, type JapaneseProfile } from "../core/japanese.ts";
+import type { QuerySavedSessions } from "../core/session-evidence.ts";
 import { createJapaneseSettingsStore } from "../store/japanese/settings.ts";
 import { WaniKaniConnection } from "../store/japanese/wanikani-connection.ts";
 import { desktopAPIAuthorized } from "./desktop-access.ts";
+import { recentJapanesePractice } from "./japanese-evidence.ts";
 import { subscriptionRequestOrigin } from "./web-subscription-http.ts";
+
+type LessonOpening = { chatId: string; query: QuerySavedSessions };
 
 /** One owner survives Next's route-module reloads; the credential path follows
  * LH_AUTH_FILE and never enters the model-facing profile or settings response. */
@@ -24,11 +28,13 @@ export function createJapaneseService(
 	}
 	return {
 		async status() { await refresh(); return { settings: settings.read(), wanikani: connection.status() }; },
-		async profile(): Promise<JapaneseProfile | undefined> {
+		async profile(opening?: LessonOpening): Promise<JapaneseProfile | undefined> {
 			const preferences = settings.read();
 			if (!preferences.enabled) return undefined;
-			await refresh();
-			return { ...preferences, wanikaniContext: connection.context() };
+			const [, recentPractice] = await Promise.all([
+				refresh(), opening && recentJapanesePractice(opening.chatId, opening.query),
+			]);
+			return { ...preferences, wanikaniContext: connection.context(recentPractice?.attempts), recentPractice };
 		},
 		async command(body: unknown) {
 			if (typeof body !== "object" || body === null || Array.isArray(body)) throw new Error("Invalid Japanese command");
@@ -54,17 +60,19 @@ const runtime = globalThis as typeof globalThis & { __lhJapanese?: { identity: s
 function service(): Service {
 	const identity = `${PATHS.data}\0${AUTH_FILE}`;
 	if (runtime.__lhJapanese?.identity !== identity) {
-		const directory = path.join(PATHS.data, "japanese");
+		// These are runtime data paths. Tracing a dynamic "japanese" directory
+		// also pulls the unrelated app/api/japanese source into the desktop build.
+		const directory = path.join(/* turbopackIgnore: true */ PATHS.data, "japanese");
 		runtime.__lhJapanese = { identity, service: createJapaneseService(new WaniKaniConnection({
 			cwd: directory,
-			cacheDir: path.join(directory, "wanikani"),
-			credentialsDir: path.join(path.dirname(AUTH_FILE), ".japanese-credentials"),
+			cacheDir: path.join(/* turbopackIgnore: true */ directory, "wanikani"),
+			credentialsDir: path.join(/* turbopackIgnore: true */ path.dirname(AUTH_FILE), ".japanese-credentials"),
 		}), createJapaneseSettingsStore(directory)) };
 	}
 	return runtime.__lhJapanese!.service;
 }
 
-export const japaneseTurnProfile = () => service().profile();
+export const japaneseTurnProfile = (opening?: LessonOpening) => service().profile(opening);
 
 export async function japaneseResponse(request: Request): Promise<Response> {
 	if (!desktopAPIAuthorized(request.headers)) return Response.json({ error: "Unauthorized" }, { status: 401 });

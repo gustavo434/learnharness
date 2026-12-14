@@ -48,7 +48,7 @@ export function JapaneseSection() {
 	return (
 		<div data-testid="japanese-settings">
 			<SettingsGroup label="Japanese tutor">
-				<SettingsRow label="Japanese mode" hint="Practical language use, short diagnostics, and contextual feedback.">
+				<SettingsRow label="Japanese mode" hint="With Query saved sessions on in Agent settings, new lessons and practice sessions send up to six recent Japanese attempts to your model to personalize practice.">
 					<Toggle label="Japanese mode" checked={draft.enabled} disabled={busy} onChange={(enabled) => { setDraft({ ...draft, enabled }); setSaved(false); }} />
 				</SettingsRow>
 				<p className="text-xs text-muted-foreground">Turning this off restores the original tutor for subsequent turns.</p>

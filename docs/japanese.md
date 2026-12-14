@@ -44,6 +44,32 @@ of comprehension or production. The token is never sent to a model; the selected
 vocabulary summary is sent to the chosen model provider. Lessons continue when
 WaniKani is unavailable.
 
+## How later lessons adapt
+
+With Japanese mode and **Settings → Agent → Query saved sessions** enabled,
+the first turn of a new lesson or practice session makes one read-only local
+lookup. Both switches default to on. Your configured model receives short
+excerpts from up to six recent Japanese attempts, including the task, answer,
+nearby hints or feedback, and recorded quiz or practice outcomes when available.
+The lookup uses Japanese text and language cues to find native questions and
+practice problems, so it can miss tasks written entirely in English. It skips
+dismissed tasks, hidden answer keys, private notes and side conversation text.
+If the lookup is busy or unavailable, the lesson proceeds without those excerpts.
+
+The app compares the task and answer with active WaniKani items locally. It
+never sends lesson content to WaniKani. Matching text can suggest a useful word
+for practice. The tutor checks the evidence for the specific skill, including
+whether you had help. For example, if you knew the meaning of 寄る but needed a
+hint to use に with a destination, the tutor can ask where you'll stop on the
+way to work. A later independent success is a reason to move on.
+
+The automatic lookup adds no history database or transcript entry. Deleting a
+session removes it from future lookups. The tutor can still call the normal
+saved-session tool for more detail. Turn off **Query saved sessions** to disable
+both paths while keeping WaniKani vocabulary available.
+
+## Teaching style
+
 Japanese diagnostics are brief, answers are judged semantically, and explanations
 allow contextual usage and exceptions. The app's small activity map remains for
 its question placement, without an extra plan approval. Existing upstream prompt

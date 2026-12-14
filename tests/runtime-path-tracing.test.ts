@@ -35,6 +35,18 @@ test("config opts out each mutable path producer, retaining the shipped prompt a
 	for (const call of mutable) assert.ok(ignored(call), `Runtime path must not ship: ${call.getText(file)}`);
 });
 
+test("Japanese preferences, WaniKani cache and credential paths remain runtime-only", () => {
+	for (const [relative, count] of [
+		["src/server/japanese.ts", 3],
+		["src/store/japanese/settings.ts", 1],
+		["src/store/japanese/wanikani-connection.ts", 5],
+	] as const) {
+		const { file, calls, ignored } = paths(relative);
+		assert.equal(calls.length, count, relative);
+		for (const call of calls) assert.ok(ignored(call), `Runtime path must not ship: ${call.getText(file)}`);
+	}
+});
+
 test("selected/imported custom theme filenames never become deployment assets", () => {
 	const { file, calls, ignored } = paths("src/store/themes.ts");
 	assert.equal(calls.length, 1);
@@ -56,10 +68,24 @@ test("independent plugin-data and provider-debug filename producers retain their
 		["src/store/plugin-task-records.ts", (call: ts.CallExpression) => call.arguments.length === 2 && ts.isStringLiteral(call.arguments[1]!) && call.arguments[1]!.text === "tasks", 2],
 		["src/server/plugin-inference.ts", (call: ts.CallExpression) => call.arguments.length === 2 && ts.isStringLiteral(call.arguments[1]!) && call.arguments[1]!.text === "usage.jsonl", 1],
 		["src/agent/provider-events.ts", (call: ts.CallExpression, file: ts.SourceFile) => call.arguments[0]?.getText(file) === "providerEventsDir.current", 1],
+		["src/agent/tools/pdf-read.ts", (call: ts.CallExpression, file: ts.SourceFile) => call.arguments[0]?.getText(file) === "dir", 3],
 	] as const) {
 		const { file, calls, ignored } = paths(relative);
 		const matched = calls.filter(call => matches(call, file));
 		assert.equal(matched.length, count, `${relative}: expected independently traced runtime producers`);
 		for (const call of matched) assert.ok(ignored(call), `${relative}: runtime data must not be traced`);
 	}
+});
+
+test("headless browser-service spawn keeps its turbopackIgnore opt-out", () => {
+	const text = fs.readFileSync(new URL("../src/agent/subagents/headless.ts", import.meta.url), "utf8");
+	const file = ts.createSourceFile("src/agent/subagents/headless.ts", text, ts.ScriptTarget.Latest, true);
+	const spawns: ts.CallExpression[] = [];
+	const visit = (node: ts.Node) => {
+		if (ts.isCallExpression(node) && ts.isIdentifier(node.expression) && node.expression.text === "spawn") spawns.push(node);
+		ts.forEachChild(node, visit);
+	};
+	visit(file);
+	assert.equal(spawns.length, 1);
+	assert.match(text.slice(spawns[0]!.expression.end, spawns[0]!.arguments[0]!.getStart(file)), /\/\*\s*turbopackIgnore:\s*true\s*\*\//);
 });

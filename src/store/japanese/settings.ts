@@ -4,7 +4,7 @@ import { randomUUID } from "node:crypto";
 import { DEFAULT_JAPANESE_SETTINGS, parseJapaneseSettings, type JapaneseSettings } from "../../core/japanese.ts";
 
 export function createJapaneseSettingsStore(directory: string) {
-	const file = path.join(directory, "settings.json");
+	const file = path.join(/* turbopackIgnore: true */ directory, "settings.json");
 	return {
 		read(): JapaneseSettings {
 			try { return parseJapaneseSettings(JSON.parse(fs.readFileSync(file, "utf8"))); }
