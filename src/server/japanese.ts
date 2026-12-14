@@ -1,10 +1,14 @@
 import path from "node:path";
 import { AUTH_FILE, PATHS } from "../../config.ts";
 import { parseJapaneseSettings, type JapaneseProfile } from "../core/japanese.ts";
+import type { QuerySavedSessions } from "../core/session-evidence.ts";
 import { createJapaneseSettingsStore } from "../store/japanese/settings.ts";
 import { WaniKaniConnection } from "../store/japanese/wanikani-connection.ts";
 import { desktopAPIAuthorized } from "./desktop-access.ts";
+import { recentJapanesePractice } from "./japanese-evidence.ts";
 import { subscriptionRequestOrigin } from "./web-subscription-http.ts";
+
+type LessonOpening = { chatId: string; query: QuerySavedSessions };
 
 /** One owner survives Next's route-module reloads; the credential path follows
  * LH_AUTH_FILE and never enters the model-facing profile or settings response. */
@@ -24,11 +28,13 @@ export function createJapaneseService(
 	}
 	return {
 		async status() { await refresh(); return { settings: settings.read(), wanikani: connection.status() }; },
-		async profile(): Promise<JapaneseProfile | undefined> {
+		async profile(opening?: LessonOpening): Promise<JapaneseProfile | undefined> {
 			const preferences = settings.read();
 			if (!preferences.enabled) return undefined;
-			await refresh();
-			return { ...preferences, wanikaniContext: connection.context() };
+			const [, recentPractice] = await Promise.all([
+				refresh(), opening && recentJapanesePractice(opening.chatId, opening.query),
+			]);
+			return { ...preferences, wanikaniContext: connection.context(recentPractice?.attempts), recentPractice };
 		},
 		async command(body: unknown) {
 			if (typeof body !== "object" || body === null || Array.isArray(body)) throw new Error("Invalid Japanese command");
@@ -66,7 +72,7 @@ function service(): Service {
 	return runtime.__lhJapanese!.service;
 }
 
-export const japaneseTurnProfile = () => service().profile();
+export const japaneseTurnProfile = (opening?: LessonOpening) => service().profile(opening);
 
 export async function japaneseResponse(request: Request): Promise<Response> {
 	if (!desktopAPIAuthorized(request.headers)) return Response.json({ error: "Unauthorized" }, { status: 401 });

@@ -14,7 +14,7 @@ export interface WaniKaniConnectionOptions {
 	sync?: typeof syncWaniKani;
 }
 
-import type { WaniKaniStatus } from "../../core/japanese.ts";
+import type { JapaneseAttempt, WaniKaniStatus } from "../../core/japanese.ts";
 export type { WaniKaniStatus } from "../../core/japanese.ts";
 
 const tokenHash = (token: string) => createHash("sha256").update(token).digest("hex");
@@ -188,7 +188,7 @@ export class WaniKaniConnection {
 		};
 	}
 
-	context(): string | undefined {
-		return this.token && this.cache ? buildWaniKaniContext(this.cache, { stale: this.stale, now: this.options.now?.() }) : undefined;
+	context(attempts?: readonly JapaneseAttempt[]): string | undefined {
+		return this.token && this.cache ? buildWaniKaniContext(this.cache, { stale: this.stale, now: this.options.now?.(), attempts }) : undefined;
 	}
 }

@@ -175,6 +175,32 @@ test("context offers a bounded varied reference list and leaves tutor evidence a
 	assert.notEqual(context, buildWaniKaniContext(cache, { now: new Date("2026-09-30T12:00:00.000Z"), stale: true }));
 });
 
+test("overlap brings active material into rotation without sending attempt text to WaniKani or updating its cache", async () => {
+	const ids = Array.from({ length: 80 }, (_, i) => i + 1);
+	const fixture = api({
+		assignments: ids.map(id => assignment(id, id === 80 ? { burned_at: yesterday, srs_stage: 9 } : {})),
+		subjects: ids.map(id => subject(id, { characters: id === 80 ? "古い" : id === 79 ? "に" : `語彙（${id}）` })),
+	});
+	const cache = await syncWaniKani(token, undefined, { fetch: fixture.fetch, now });
+	const baseline = buildWaniKaniContext(cache, { now });
+	const word = cache.subjects.find(s => s.id < 79 && !baseline.includes(s.characters))!.characters;
+	const before = JSON.stringify(cache);
+	const requests = fixture.calls.length;
+	const context = buildWaniKaniContext(cache, { now, attempts: [
+		{ tool: "recall", task: "古い例にある" + word, response: "first answer" },
+		{ tool: "quiz", task: "別の質問", feedback: word },
+		{ tool: "problem", task: "例文を書いて", response: "second answer " + word },
+	] });
+	const { materialOptions } = JSON.parse(context.split("\n").at(-1)!);
+	assert.equal(materialOptions.length, 18);
+	assert.equal(materialOptions[0].characters, word);
+	assert.deepEqual(materialOptions[0].possibleOverlapWithAttempts, [1, 3]);
+	assert.equal(context.match(/possibleOverlapWithAttempts/g)?.length, 1);
+	assert.doesNotMatch(context, /古い|first answer|second answer|例文を書いて/);
+	assert.equal(JSON.stringify(cache), before);
+	assert.equal(fixture.calls.length, requests);
+});
+
 test("pagination never sends credentials off-origin or to another API resource", async () => {
 	for (const next of ["https://evil.example/collect", "http://api.wanikani.com/v2/assignments?page=2", "https://api.wanikani.com/v2/reviews", "https://user:password@api.wanikani.com/v2/assignments?page=2"]) {
 		const fixture = api({ respond: (url) => url.pathname === "/v2/assignments" ? Response.json(collection([], next)) : undefined });

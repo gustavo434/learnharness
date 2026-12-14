@@ -432,7 +432,12 @@ export async function handleChatInput(
 	}
 	catch { return Response.json({ error: conversation.provider === "chatgpt" ? chatGPTStreamError("model catalog") : isSubscriptionProvider(conversation.provider) ? nativeSubscriptionError(conversation.provider, "model catalog") : "The selected model is unavailable." }, { status: 503 }); }
 	let japanese: AgentBuildOptions["japanese"];
-	try { japanese = await japaneseTurnProfile(); }
+	try {
+		// Map selections can precede the learner's first message.
+		const opening = input.type === "text" && effective.agent.tools[QUERY_SESSIONS_TOOL] !== false
+			&& !record.messages.some(m => m.role === "user" || m.role === "assistant");
+		japanese = await japaneseTurnProfile(opening ? { chatId, query: querySavedSessions } : undefined);
+	}
 	catch { return Response.json({ error: "Japanese preferences could not be loaded. Check your saved Japanese settings." }, { status: 503 }); }
 	const capturedPolicy = submissionImagePolicyKey(conversationEngine);
 	const capturedConversation = JSON.stringify(conversation);

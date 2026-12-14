@@ -1,4 +1,6 @@
 // Adapted from gustavo434/learn (61df62e). Keep API behavior and fixtures together.
+import type { JapaneseAttempt } from "../../core/japanese.ts";
+
 const API_ORIGIN = "https://api.wanikani.com";
 const TYPES = ["kanji", "vocabulary", "kana_vocabulary"] as const;
 const WEEK = 7 * 24 * 60 * 60 * 1000;
@@ -231,7 +233,7 @@ export async function syncWaniKani(token: string, previous?: WaniKaniCache, opti
 	}
 }
 
-export function buildWaniKaniContext(cache: WaniKaniCache, options: { stale?: boolean; now?: Date } = {}): string {
+export function buildWaniKaniContext(cache: WaniKaniCache, options: { stale?: boolean; now?: Date; attempts?: readonly JapaneseAttempt[] } = {}): string {
 	const now = options.now ?? new Date();
 	const subjects = new Map(cache.subjects.map((s) => [s.id, s]));
 	const mistakes = new Map(cache.mistakes.filter((m) => Date.parse(m.observedFrom) >= now.getTime() - WEEK).map((m) => [m.subjectId, m]));
@@ -243,6 +245,23 @@ export function buildWaniKaniContext(cache: WaniKaniCache, options: { stale?: bo
 		let count = 0;
 		for (const a of items) if (!selected.has(a.subjectId) && selected.size < 18 && count++ < limit) selected.set(a.subjectId, a);
 	};
+	// Reserve up to three slots for overlaps, preferring specific vocabulary
+	// over incidental single kanji. A match only suggests material for reuse.
+	const overlaps = new Map<number, number[]>();
+	if (options.attempts?.length) {
+		const texts = options.attempts.map(({ task, response }) => (task + "\n" + (response ?? "")).normalize("NFC"));
+		for (const { subjectId } of active) {
+			const word = subjects.get(subjectId)!.characters.normalize("NFC");
+			if (word.length === 1 && !/\p{Script=Han}/u.test(word)) continue;
+			const matches = texts.flatMap((text, i) => text.includes(word) ? [i + 1] : []);
+			if (matches.length) overlaps.set(subjectId, matches);
+		}
+		const linked = active.filter(a => overlaps.has(a.subjectId));
+		linked.sort((a, b) => Number(mistakes.has(b.subjectId)) - Number(mistakes.has(a.subjectId))
+			|| overlaps.get(b.subjectId)!.length - overlaps.get(a.subjectId)!.length
+			|| subjects.get(b.subjectId)!.characters.length - subjects.get(a.subjectId)!.characters.length);
+		add(linked, 3);
+	}
 	add(active.filter((a) => mistakes.has(a.subjectId)).sort((a, b) => mistakes.get(b.subjectId)!.observedAt.localeCompare(mistakes.get(a.subjectId)!.observedAt)), 6);
 	add(rotate(active.filter((a) => a.srsStage <= 4)), 6);
 	add(rotate(active.filter((a) => a.availableAt !== null && Date.parse(a.availableAt) <= now.getTime())), 6);
@@ -250,7 +269,8 @@ export function buildWaniKaniContext(cache: WaniKaniCache, options: { stale?: bo
 	const items = [...selected.values()].map((a) => {
 		const s = subjects.get(a.subjectId)!;
 		const mistake = mistakes.get(a.subjectId);
-		return { subjectId: s.id, type: s.type, characters: s.characters, meanings: s.meanings, readings: s.readings, stage: a.srsStage <= 4 ? "Apprentice" : "reviewing", ...(mistake ? { mistakeSignal: mistake } : {}) };
+		return { subjectId: s.id, type: s.type, characters: s.characters, meanings: s.meanings, readings: s.readings, stage: a.srsStage <= 4 ? "Apprentice" : "reviewing",
+			...(mistake ? { mistakeSignal: mistake } : {}), possibleOverlapWithAttempts: overlaps.get(s.id) };
 	});
 	return [
 		"WaniKani material preferences (unofficial, read-only integration).",

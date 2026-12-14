@@ -7,6 +7,22 @@ export interface JapaneseSettings {
 
 export interface JapaneseProfile extends JapaneseSettings {
 	wanikaniContext?: string;
+	/** Opening turn only. Never part of saved preferences or chat history. */
+	recentPractice?: { attempts: JapaneseAttempt[]; partial: boolean };
+}
+
+export interface JapaneseAttempt {
+	date?: string;
+	tool: string;
+	task: string;
+	response?: string;
+	correct?: boolean;
+	dontKnow?: boolean;
+	outcome?: string;
+	hintRung?: string;
+	hint?: string;
+	feedback?: string;
+	possibleSupport?: boolean;
 }
 
 export interface WaniKaniStatus {
